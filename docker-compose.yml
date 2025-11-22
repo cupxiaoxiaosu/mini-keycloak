@@ -1,0 +1,65 @@
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: keycloak-postgres
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: keycloak
+    volumes:
+      # PostgreSQL 数据持久化卷（Windows 兼容）
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - keycloak-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:latest
+    container_name: keycloak-dev
+    command: start-dev
+    environment:
+      # 开发模式配置
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+      # PostgreSQL 数据库配置
+      DB_VENDOR: postgres
+      DB_ADDR: postgres
+      DB_DATABASE: keycloak
+      DB_USER: keycloak
+      DB_PASSWORD: keycloak
+      # 数据库连接池配置
+      DB_POOL_INITIAL_SIZE: 5
+      DB_POOL_MAX_SIZE: 20
+    ports:
+      - "0.0.0.0:8080:8080"
+    volumes:
+      # Keycloak 配置和导入数据持久化（Windows 兼容）
+      - keycloak_data:/opt/keycloak/data
+      - keycloak_import:/opt/keycloak/data/import
+    networks:
+      - keycloak-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  # PostgreSQL 数据持久化卷
+  postgres_data:
+    driver: local
+  # Keycloak 数据持久化卷
+  keycloak_data:
+    driver: local
+  # Keycloak 导入数据卷
+  keycloak_import:
+    driver: local
+
+networks:
+  keycloak-network:
+    driver: bridge
+

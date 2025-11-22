@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Keycloak API 调试页面</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        h1, h2 {
+            color: #2c3e50;
+        }
+        .api-container {
+            margin-bottom: 30px;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            background-color: #f9f9f9;
+        }
+        .endpoint {
+            background-color: #e9ecef;
+            padding: 10px;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+            margin-bottom: 15px;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-right: 10px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        button.secondary {
+            background-color: #6c757d;
+        }
+        button.secondary:hover {
+            background-color: #545b62;
+        }
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            background-color: #f1f1f1;
+            border-radius: 4px;
+            white-space: pre-wrap;
+            font-family: 'Courier New', monospace;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .result.success {
+            border-left: 4px solid #28a745;
+        }
+        .result.error {
+            border-left: 4px solid #dc3545;
+        }
+        .status {
+            font-weight: bold;
+            margin-right: 10px;
+        }
+        .status.success {
+            color: #28a745;
+        }
+        .status.error {
+            color: #dc3545;
+        }
+        .loading {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #007bff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <h1>Keycloak API 调试页面</h1>
+    <p>使用此页面来测试和调试 Keycloak 集成的 API。</p>
+
+    <!-- 首页 API -->
+    <div class="api-container">
+        <h2>首页 API</h2>
+        <div class="endpoint">GET /</div>
+        <button onclick="callApi('/', this)">调用</button>
+        <div class="result" id="result-"></div>
+    </div>
+
+    <!-- 公开 API -->
+    <div class="api-container">
+        <h2>公开 API - 无需登录</h2>
+        <div class="endpoint">GET /api/public</div>
+        <button onclick="callApi('/api/public', this)">调用</button>
+        <div class="result" id="result-api-public"></div>
+    </div>
+
+    <!-- 受保护 API -->
+    <div class="api-container">
+        <h2>受保护 API - 需要登录</h2>
+        <div class="endpoint">GET /api/protected</div>
+        <button onclick="callApi('/api/protected', this)">调用</button>
+        <div class="result" id="result-api-protected"></div>
+    </div>
+    
+    <!-- 用户个人信息 API -->
+    <div class="api-container">
+        <h2>用户个人信息 API - 需要登录</h2>
+        <div class="endpoint">GET /api/user/profile</div>
+        <button onclick="callApi('/api/user/profile', this)">调用</button>
+        <div class="result" id="result-api-user-profile"></div>
+    </div>
+
+    <!-- 登录 API -->
+    <div class="api-container">
+        <h2>登录</h2>
+        <div class="endpoint">GET /login</div>
+        <button onclick="window.location.href='/login'">登录</button>
+    </div>
+
+    <!-- 登出 API -->
+    <div class="api-container">
+        <h2>登出</h2>
+        <div class="endpoint">GET /logout</div>
+        <button onclick="window.location.href='/logout'">登出</button>
+    </div>
+
+    <script>
+        async function callApi(endpoint, button) {
+            // 修复根路径'/'的ID生成逻辑
+            let resultId;
+            if (endpoint === '/') {
+                resultId = 'result-';
+            } else {
+                resultId = `result-${endpoint.replace(/[^a-zA-Z0-9]/g, '-')}`;
+            }
+            const resultElement = document.getElementById(resultId);
+            
+            // 显示加载状态
+            const originalText = button.textContent;
+            button.disabled = true;
+            button.innerHTML = '<span class="loading"></span> 加载中...';
+            
+            // 添加null检查，防止无法找到元素时出错
+            if (resultElement) {
+                resultElement.textContent = '';
+            } else {
+                console.warn(`未找到结果元素: ${resultId}`);
+            }
+            
+            try {
+                const response = await fetch(endpoint, {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    credentials: 'include' // 包含 cookies
+                });
+                
+                let data;
+                try {
+                    data = await response.json();
+                } catch (e) {
+                    data = { error: 'Invalid JSON response', text: await response.text() };
+                }
+                
+                // 显示结果 - 添加null检查
+                if (resultElement) {
+                    resultElement.className = 'result ' + (response.ok ? 'success' : 'error');
+                    const statusClass = response.ok ? 'success' : 'error';
+                    let resultHtml = `<div><span class="status ${statusClass}">状态: ${response.status}</span> ${response.statusText}</div>
+<pre>${JSON.stringify(data, null, 2)}</pre>`;
+                    
+                    // 特殊处理401未授权错误，如果有redirectUrl则显示登录按钮
+                    if (response.status === 401 && data.redirectUrl) {
+                        resultHtml += `<div style="margin-top: 15px;">
+                            <button class="secondary" onclick="window.location.href='${data.redirectUrl}'">
+                                去登录
+                            </button>
+                        </div>`;
+                    }
+                    
+                    resultElement.innerHTML = resultHtml;
+                } else {
+                    console.warn(`无法更新结果，元素不存在: ${resultId}`);
+                }
+            } catch (error) {
+                // 添加null检查
+                if (resultElement) {
+                    resultElement.className = 'result error';
+                    resultElement.innerHTML = `<div><span class="status error">错误</span></div>
+<pre>${JSON.stringify(error, null, 2)}</pre>`;
+                } else {
+                    console.error('API调用错误:', error);
+                }
+            } finally {
+                // 恢复按钮状态
+                button.disabled = false;
+                button.textContent = originalText;
+            }
+        }
+    </script>
+</body>
+</html>
+

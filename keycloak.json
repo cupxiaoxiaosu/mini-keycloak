@@ -1,0 +1,10 @@
+{
+  "realm": "master",
+  "auth-server-url": "http://localhost:8080",
+  "ssl-required": "external",
+  "resource": "port3000",
+  "public-client": true,
+  "confidential-port": 0,
+  "bearer-only": false
+}
+
